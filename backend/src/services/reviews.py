@@ -24,12 +24,19 @@ def sign(run_id, body, reviewer):
         run = runs.require(db, run_id)
         if run.status != Stage.SUCCEEDED.value:
             raise HTTPException(409, "计算成功后才能签审。")
+        if run.parent_run_id:
+            raise HTTPException(409, "待核重算结果已回写原计算单，请到原计算单签审。")
         if lookup(db, run_id) is not None:
             raise HTTPException(409, "此计算单已有交接决定。")
-        valid = {row["sample_id"] for row in run.result["rows"]}
+        visible = {
+            row["sample_id"]: row
+            for row in run.result["rows"]
+            if row.get("status") != "held"
+        }
         samples = list(dict.fromkeys(body.samples))
-        if set(samples) - valid:
-            raise HTTPException(422, "签审样本不属于这次计算。")
+        unknown = [sample for sample in samples if sample not in visible]
+        if unknown:
+            raise HTTPException(422, f"待核接头不能签发交接，需先补配对记录：{'、'.join(unknown[:5])}")
         if body.decision == Decision.APPROVE and not samples:
             raise HTTPException(422, "签发至少需要勾选一条结果。")
         review = Review(run_id=run_id, decision=body.decision.value, samples=samples, note=body.note, reviewer=reviewer)

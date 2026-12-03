@@ -1,25 +1,27 @@
 {
   "title": "弦线剧场·对讲接头台架复检",
-  "subtitle": "根据无故障标签的正常台架参考，筛出应重插复测、回查供电或查屏蔽的接头。",
+  "subtitle": "按主台正常参考筛出返检接头，并把巡演台读数换算到主台后分台。",
   "team": "弦线剧场设备轮值组，6 人，负责巡演后 4 线有线对讲接头的回收与下次出库。",
-  "workflow": "返库工程师在台架用固定测试负载记录 4 个通道，人工逐件对照过去的典型读数，取最异常一组安排复测。",
-  "pain_points": ["停用故障样件没有统一标注。", "各通道单位与尺度差别大，逐项阈值漏掉组合偏离。", "复测人员需要按屏蔽、接触与供电分台拿件。"],
-  "upstream": "读入相同工作台与负载条件下的正常参考件、独立正常留出件和本批待检件的 CSV。",
-  "downstream": "交接接头编号、异常程度和复检台架。现场复测仍需确认故障，模型不定位电路根因。",
-  "algorithm": "RobustScaler + RBF 单类 SVM 与独立留出经验尾阈值",
-  "method": "只在正常参考件上拟合每通道的中位数/IQR 及 RBF 单类边界。独立正常留出组用于从决策函数低尾分位取阈值。待检件分数低于此阈值进入返检，再用相对正常参考的最大绝对稳健偏差分派台架。分数代表正常参考相似程度，通道归因是台架分派线索。参考样本不足、常量通道或缺待检记录时终止。",
+  "workflow": "返库工程师在台架用固定测试负载记录 4 个通道，人工逐件对照过去的典型读数，取最异常一组安排复测。巡演台读数先按同接头配对换算到主台再对照。",
+  "pain_points": ["停用故障样件没有统一标注。", "各通道单位与尺度差别大，逐项阈值漏掉组合偏离。", "巡演各台读数有系统偏差，正常参考集中在主台。", "复测人员需要按屏蔽、接触与供电分台拿件。"],
+  "upstream": "读入主台正常参考件、独立正常留出件、本批待检件，以及同一接头在各台的配对读数。",
+  "downstream": "交接接头编号、异常程度、复检台架和换算依据；无合格路线或路线分台有分歧的接头先待核。现场复测仍需确认故障，模型不定位电路根因。",
+  "algorithm": "RobustScaler + RBF 单类 SVM、独立留出经验尾阈值，及跨台仿射换算路线",
+  "method": "只在主台正常参考件上拟合每通道的中位数/IQR 及 RBF 单类边界。独立正常留出组用于从决策函数低尾分位取阈值。待检件先按同接头跨台配对拟合仿射换算并合成到主台路线，每条路线用独立验算件按误差上限验算；验算件不参与任何拟合。待检件在主台分数低于阈值即返检，再用相对正常参考的最大绝对稳健偏差分派台架。没有合格路线或合格路线分台有分歧的接头先待核；其余照常分台。晚到的配对记录可重算待核件，重试不新增交接单。参考样本不足、常量通道或缺待检记录时终止。",
   "seed_name": "弦线_IC-B26_对讲台架记录.csv",
   "scenario": [
-    "08:40 返库员交来弦线_IC-B26_对讲台架记录.csv。",
-    "08:50 分析员核对 110 条正常参考和 40 条独立留出，并确认 8 件待检接头。",
-    "09:05 提交正常低尾百分位 10 的计算单。",
-    "09:10 查 IC-P01 的屏蔽偏差和 IC-P03 的触点偏差，IC-P02 保留常规检查。",
-    "09:15 下载全部接头评分和对应台架，复核员对屏蔽返检件签发交接。",
-    "09:25 台架工程师按已签发接头编号重测并补记实际故障。"
+    "08:40 返库员交来弦线_IC-B26_对讲台架记录.csv，含主台参考与本批待检，以及各台同接头的配对读数。",
+    "08:50 分析员核对 110 条正常参考、40 条独立留出，确认 8 件主台待检与 5 件巡演台待检接头。",
+    "09:05 提交正常低尾百分位 10、换算误差上限 3% 的计算单。",
+    "09:10 巡A、巡B 按直接路线换算分台，巡C 经巡A 两跳换算到主台；巡D 无配对记录、巡E 路线分台分歧，均先待核。",
+    "09:15 下载全部接头评分、换算依据与待核原因，复核员对屏蔽返检件签发交接。",
+    "09:25 补到巡D 的配对记录后重算待核件，重试不新增交接单。"
   ],
   "columns": [
     {"key": "sample_id", "label": "台架记录号", "type": "text"},
-    {"key": "split", "label": "用途", "type": "text", "choices": ["reference", "validation", "pending"]},
+    {"key": "connector_id", "label": "接头编号", "type": "text", "optional": true},
+    {"key": "split", "label": "用途", "type": "text", "choices": ["reference", "validation", "pending", "pair_fit", "pair_check"]},
+    {"key": "bench", "label": "台架", "type": "text", "optional": true},
     {"key": "batch", "label": "架位批次", "type": "text"},
     {"key": "contact_milliohm", "label": "触点电阻 mΩ", "type": "number", "min": 0, "max": 400},
     {"key": "ripple_mv", "label": "负载纹波 mV", "type": "number", "min": 0, "max": 120},
@@ -27,11 +29,21 @@
     {"key": "shield_milliohm", "label": "屏蔽连续性 mΩ", "type": "number", "min": 0, "max": 600}
   ],
   "parameter": {"key": "tail_percent", "label": "正常留出低尾百分位", "default": 10, "min": 2, "max": 25, "step": 1},
+  "routing": {
+    "error_limit_percent": 3.0,
+    "min_fit_pairs": 2,
+    "min_check_pairs": 1,
+    "max_hops": 3,
+    "parameter": {"key": "error_limit_percent", "label": "换算验算误差上限 %", "default": 3.0, "min": 0.1, "max": 25, "step": 0.1}
+  },
   "result_columns": [
     {"key": "sample_id", "label": "接头"}, {"key": "batch", "label": "批次"},
-    {"key": "score", "label": "模型分数"}, {"key": "margin", "label": "距返检阈值"},
+    {"key": "source_bench", "label": "来源台"}, {"key": "route_text", "label": "换算路线"},
+    {"key": "route_error_percent", "label": "验算误差 %"},
+    {"key": "score", "label": "主台模型分数"}, {"key": "margin", "label": "距返检阈值"},
     {"key": "status", "label": "状态"}, {"key": "channel", "label": "优先复检通道"},
-    {"key": "robust_deviation", "label": "通道稳健偏差"}, {"key": "decision", "label": "分派"}
+    {"key": "robust_deviation", "label": "通道稳健偏差"}, {"key": "decision", "label": "分派"},
+    {"key": "routing_basis", "label": "换算依据或待核原因"}
   ],
   "chart": {"key": "margin", "label": "距返检阈值的分数"},
   "verification": {
@@ -40,7 +52,12 @@
       {"sample_id": "IC-P01", "key": "decision", "value": "屏蔽连续性返检"},
       {"sample_id": "IC-P02", "key": "status", "value": "routine"},
       {"sample_id": "IC-P03", "key": "status", "value": "flagged"},
-      {"sample_id": "IC-P03", "key": "channel", "value": "contact_milliohm"}
+      {"sample_id": "IC-P03", "key": "channel", "value": "contact_milliohm"},
+      {"sample_id": "IC-P11", "key": "route_text", "value": "巡C→巡A→主台"},
+      {"sample_id": "IC-P12", "key": "status", "value": "held"},
+      {"sample_id": "IC-P12", "key": "hold_reason", "value": "no_valid_route"},
+      {"sample_id": "IC-P13", "key": "status", "value": "held"},
+      {"sample_id": "IC-P13", "key": "hold_reason", "value": "route_disagreement"}
     ]
   }
 }

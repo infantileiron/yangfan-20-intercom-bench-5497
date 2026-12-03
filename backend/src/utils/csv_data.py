@@ -28,14 +28,29 @@ def parse_csv(contents, columns):
         raise ValueError(f"CSV 格式错误：{exc}") from exc
     if not rows:
         raise ValueError("CSV 至少需要一条记录。")
+    validate_pairings(rows)
     return rows
+
+
+PAIR_SPLITS = {"pair_fit", "pair_check"}
+
+
+def validate_pairings(rows):
+    """Pairing rows must carry both a connector and a bench to be comparable."""
+    for line, row in enumerate(rows, start=2):
+        if row["split"] not in PAIR_SPLITS:
+            continue
+        if not row.get("connector_id"):
+            raise ValueError(f"第 {line} 行「接头编号」不能为空：配对记录需按同一接头跨台对齐。")
+        if not row.get("bench"):
+            raise ValueError(f"第 {line} 行「台架」不能为空：配对记录需注明台架。")
 
 
 def coerce(value, field, line):
     label = f"第 {line} 行「{field['label']}」"
     if not value:
         if field.get("optional"):
-            return None
+            return ""
         raise ValueError(f"{label}不能为空。")
     if field["type"] == "text":
         if len(value) > 120:

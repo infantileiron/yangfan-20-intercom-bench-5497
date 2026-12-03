@@ -12,6 +12,27 @@ def result_keys():
     return [column["key"] for column in PROFILE["result_columns"]]
 
 
+def flatten_row(row):
+    """Flatten structured routing evidence into CSV-safe cells."""
+    item = dict(row)
+    if item.get("converted_readings") is not None:
+        item["converted_readings"] = "；".join(
+            f"{key}={value}" for key, value in item["converted_readings"].items()
+        )
+    if item.get("route") is not None:
+        item["route"] = "→".join(item["route"])
+    for key in ("attempted_routes", "route_candidates"):
+        if item.get(key):
+            item[key] = "；".join(
+                f"{entry.get('route_text') or '→'.join(entry.get('route', []))}"
+                f"({entry.get('error_percent', entry.get('max_error_percent'))}%)"
+                for entry in item[key]
+            )
+        else:
+            item[key] = ""
+    return item
+
+
 def download(run_id):
     with Session() as db:
         run = runs.require(db, run_id)
@@ -31,8 +52,9 @@ def signed_download(run_id):
             raise HTTPException(409, "复核员签发后才能下载交接单。")
         selected = set(review.samples)
         rows = [
-            {**row, "reviewer": review.reviewer, "review_note": review.note}
-            for row in run.result["rows"] if row["sample_id"] in selected
+            {**flatten_row(row), "reviewer": review.reviewer, "review_note": review.note}
+            for row in run.result["rows"]
+            if row["sample_id"] in selected and row.get("status") != "held"
         ]
         contents = render_csv(rows, result_keys() + ["reviewer", "review_note"], protect=True)
         return Response(

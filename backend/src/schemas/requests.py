@@ -24,6 +24,19 @@ class RunRequest(Request):
     dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)]
     label: Name
     parameter: FiniteFloat
+    error_limit: FiniteFloat | None = None
+
+
+class RecomputeRequest(Request):
+    """Re-evaluate held connectors after late pairing records arrive.
+
+    ``dataset_id`` points at the data version that contains the new pairings.
+    ``parameter``/``error_limit`` reuse the original run's settings when omitted.
+    """
+
+    dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)]
+    parameter: FiniteFloat | None = None
+    error_limit: FiniteFloat | None = None
 
 
 class ReviewRequest(Request):

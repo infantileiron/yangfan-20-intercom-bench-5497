@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from src.business.profile import PROFILE
 from src.controllers import workspace
 from src.routes.dependencies import analyst, current_account, reviewer
-from src.schemas.requests import Import, ReviewRequest, RunRequest
+from src.schemas.requests import Import, RecomputeRequest, ReviewRequest, RunRequest
 from src.services import audit, datasets, exports, reviews, runs
 
 router = APIRouter(dependencies=[Depends(current_account)])
@@ -36,6 +36,11 @@ def list_runs():
 @router.post("/runs", status_code=202)
 def queue_run(body: RunRequest, account=Depends(analyst)):
     return runs.submit(body, account.email)
+
+
+@router.post("/runs/{run_id}/recompute", status_code=202)
+def recompute_run(run_id: str, body: RecomputeRequest, account=Depends(analyst)):
+    return runs.recompute(run_id, body, account.email)
 
 
 router.add_api_route("/runs/{run_id}", workspace.run_details, methods=["GET"])
